@@ -124,27 +124,69 @@ export function matchAddressKeywords(text, { alwaysReply = [], alwaysReplyNames 
   return false
 }
 
+const CRED_APP_ID_RE = /^[A-Za-z0-9_-]{4,64}$/
+const CRED_SECRET_RE = /^[^\r\n\x00-\x1f\x7f]+$/
+
+let cachedDshCreds = undefined
+async function wrapCredentialRef(rawRef) {
+  if (cachedDshCreds === undefined) {
+    try {
+      cachedDshCreds = await import('@deepseek-ai/dsh-credentials')
+    } catch {
+      cachedDshCreds = null
+    }
+  }
+  return typeof cachedDshCreds?.credentialRef === 'function'
+    ? cachedDshCreds.credentialRef(rawRef)
+    : rawRef
+}
+
+export function maskAppId(raw) {
+  const s = String(raw || '').trim()
+  if (!s) return ''
+  if (s.length <= 6) return '*'.repeat(s.length)
+  return `${s.slice(0, 3)}****${s.slice(-3)}`
+}
+
 export async function resolveCredentials({ ctx, cfg }) {
   // Priority: 1. explicit config id+secret / secretEnv  2. DSH credential store (per-instance namespace)
   const { appIdRef, appSecretRef } = cfg.account.credentialRefs
   let appId = cfg.account.id || ''
   let appSecret = cfg.account.secret || (cfg.account.secretEnv ? process.env[cfg.account.secretEnv] || '' : '')
+  let appIdSource = appId ? 'config' : 'none'
+  let appSecretSource = cfg.account.secret ? 'config' : (appSecret ? 'env' : 'none')
 
   if (!appId || !appSecret) {
     const creds = getService(ctx, 'credentials')
     if (creds) {
       const readRef = async (ref) => {
+        const wrapped = await wrapCredentialRef(ref)
         if (typeof creds.resolve === 'function') {
-          const res = await creds.resolve(ref)
+          let res
+          try {
+            res = await creds.resolve(wrapped)
+          } catch {
+            res = await creds.resolve(ref)
+          }
           return typeof res === 'string' ? res : (res?.value ?? '')
         }
         if (typeof creds.get === 'function') {
-          return (await creds.get(ref)) ?? ''
+          try {
+            return (await creds.get(wrapped)) ?? ''
+          } catch {
+            return (await creds.get(ref)) ?? ''
+          }
         }
         return ''
       }
-      if (!appId) appId = String(await readRef(appIdRef)).trim()
-      if (!appSecret) appSecret = String(await readRef(appSecretRef)).trim()
+      if (!appId) {
+        appId = String(await readRef(appIdRef)).trim()
+        if (appId) appIdSource = 'credentials'
+      }
+      if (!appSecret) {
+        appSecret = String(await readRef(appSecretRef)).trim()
+        if (appSecret) appSecretSource = 'credentials'
+      }
     }
   }
   return {
@@ -152,6 +194,8 @@ export async function resolveCredentials({ ctx, cfg }) {
     appSecret: String(appSecret || '').trim(),
     appIdRef,
     appSecretRef,
+    appIdSource,
+    appSecretSource,
   }
 }
 
@@ -351,6 +395,116 @@ export class QqInstance {
     }
     this.log.info('reset custom persona')
     return { ok: true, persona: this.getPersonaState() }
+  }
+
+  async getCredentialStatus() {
+    const res = await resolveCredentials({ ctx: this.ctx, cfg: this.cfg })
+    const creds = getService(this.ctx, 'credentials')
+    const writable = Boolean(creds && typeof creds.set === 'function')
+    const source = (res.appIdSource === 'config' || res.appSecretSource === 'config')
+      ? 'config'
+      : (res.appSecretSource === 'env'
+          ? 'env'
+          : (res.appId || res.appSecret ? 'credentials' : 'none'))
+    return {
+      instanceId: this.id,
+      title: this.cfg?.instance?.title || this.id,
+      mode: this.mode,
+      state: this.getStatus().state,
+      appIdRef: res.appIdRef,
+      appSecretRef: res.appSecretRef,
+      hasAppId: Boolean(res.appId),
+      appIdMasked: maskAppId(res.appId),
+      hasAppSecret: Boolean(res.appSecret),
+      configured: Boolean(res.appId && res.appSecret),
+      source,
+      writable,
+    }
+  }
+
+  async saveCredentials({ appId = '', appSecret = '' } = {}) {
+    const nextId = String(appId || '').trim()
+    const nextSecret = String(appSecret || '').trim()
+    if (!nextId && !nextSecret) {
+      return { ok: false, statusCode: 400, error: '请至少填写 AppID 或 AppSecret' }
+    }
+    if (nextId && !CRED_APP_ID_RE.test(nextId)) {
+      return { ok: false, statusCode: 400, error: 'AppID 格式无效（需 4–64 位字母、数字、下划线或连字符，不能含空格）' }
+    }
+    if (nextSecret && (nextSecret.length < 6 || nextSecret.length > 256 || !CRED_SECRET_RE.test(nextSecret))) {
+      return { ok: false, statusCode: 400, error: 'AppSecret 格式无效（需 6–256 位且不能包含换行或控制字符）' }
+    }
+    const creds = getService(this.ctx, 'credentials')
+    if (!creds || typeof creds.set !== 'function') {
+      return {
+        ok: false,
+        statusCode: 503,
+        error: '当前运行环境未挂载可写 DSH 凭据服务，请通过 DSH 设置页或环境变量配置凭据。',
+      }
+    }
+    const { appIdRef, appSecretRef } = this.cfg.account.credentialRefs
+    if (nextSecret) this.log.addSecret(nextSecret)
+    try {
+      if (nextId) await creds.set(await wrapCredentialRef(appIdRef), nextId)
+      if (nextSecret) await creds.set(await wrapCredentialRef(appSecretRef), nextSecret)
+    } catch (err) {
+      this.log.error(`failed to persist credentials: ${err?.message || err}`)
+      return { ok: false, statusCode: 500, error: `写入 DSH 凭据库失败：${String(err?.message || err).slice(0, 120)}` }
+    }
+    this.log.info(`updated credentials via DSH credential store (appId=${nextId ? 'updated' : 'kept'}, secret=${nextSecret ? 'updated' : 'kept'})`)
+
+    const started = await this.start({ forceRestart: true })
+    let probe = null
+    if (started && this.qqapi) {
+      const startedAt = this.nowFn()
+      try {
+        await this.qqapi.getAccessToken()
+        const gateway = await this.qqapi.getGateway()
+        let gatewayHost = 'ok'
+        try { gatewayHost = new URL(gateway).host } catch { /* ignore */ }
+        probe = { ok: true, latencyMs: Math.max(0, this.nowFn() - startedAt), gatewayHost }
+      } catch (err) {
+        probe = {
+          ok: false,
+          latencyMs: Math.max(0, this.nowFn() - startedAt),
+          message: String(err?.message || '连通校验失败').slice(0, 160),
+        }
+      }
+    }
+    return {
+      ok: true,
+      started,
+      probe,
+      instance: await this.getCredentialStatus(),
+    }
+  }
+
+  async clearCredentials() {
+    const creds = getService(this.ctx, 'credentials')
+    const remover = typeof creds?.unset === 'function'
+      ? (ref) => creds.unset(ref)
+      : (typeof creds?.delete === 'function' ? (ref) => creds.delete(ref) : null)
+    if (!remover) {
+      return {
+        ok: false,
+        statusCode: 503,
+        error: '当前运行环境未挂载可写 DSH 凭据服务，无法在此清除凭据。',
+      }
+    }
+    const { appIdRef, appSecretRef } = this.cfg.account.credentialRefs
+    try {
+      await remover(await wrapCredentialRef(appIdRef))
+      await remover(await wrapCredentialRef(appSecretRef))
+    } catch (err) {
+      this.log.error(`failed to clear credentials: ${err?.message || err}`)
+      return { ok: false, statusCode: 500, error: `清除凭据失败：${String(err?.message || err).slice(0, 120)}` }
+    }
+    this.log.info('cleared credentials from DSH credential store')
+    await this.start({ forceRestart: true })
+    return {
+      ok: true,
+      instance: await this.getCredentialStatus(),
+    }
   }
 
   initCore() {

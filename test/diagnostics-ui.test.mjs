@@ -84,11 +84,11 @@ test('status-route mounts all 6 read-only endpoints and blocks cross-origin requ
     hub.registerDashboardSection({ id: 'priv', title: 'Private', read: async () => ({ ok: true }) })
 
     const dispose = installStatusRoute(ctx, hub)
-    assert.ok(registeredKinds.length === 14 && registeredKinds.every((k) => k === 'exact'))
-    for (const p of ['status', 'health', 'memories', 'stickers', 'identities', 'probe', 'switches', 'persona']) {
+    assert.ok(registeredKinds.length === 16 && registeredKinds.every((k) => k === 'exact'))
+    for (const p of ['status', 'health', 'memories', 'stickers', 'identities', 'probe', 'switches', 'persona', 'credentials']) {
       assert.ok(routes.has(`GET /plugins/dsh-qq/api/${p}`), `missing GET route ${p}`)
     }
-    for (const p of ['switches', 'persona', 'memory-archive', 'voice-preview', 'voice-test', 'push']) {
+    for (const p of ['switches', 'persona', 'credentials', 'memory-archive', 'voice-preview', 'voice-test', 'push']) {
       assert.ok(routes.has(`POST /plugins/dsh-qq/api/${p}`), `missing POST route ${p}`)
     }
 

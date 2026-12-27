@@ -29,6 +29,7 @@ export const IDENTITIES_ROUTE_PATH = `${API_PREFIX}/identities`
 export const PROBE_ROUTE_PATH = `${API_PREFIX}/probe`
 export const SWITCHES_ROUTE_PATH = `${API_PREFIX}/switches`
 export const PERSONA_ROUTE_PATH = `${API_PREFIX}/persona`
+export const CREDENTIALS_ROUTE_PATH = `${API_PREFIX}/credentials`
 export const MEMORY_ARCHIVE_ROUTE_PATH = `${API_PREFIX}/memory-archive`
 export const VOICE_PREVIEW_ROUTE_PATH = `${API_PREFIX}/voice-preview`
 export const VOICE_TEST_ROUTE_PATH = `${API_PREFIX}/voice-test`
@@ -256,6 +257,16 @@ export function installStatusRoute(ctx, hub) {
         templates: PERSONA_TEMPLATES,
       }))
 
+      reg(CREDENTIALS_ROUTE_PATH, async (req) => {
+        const instances = []
+        for (const inst of selectInstances(hub, req)) {
+          if (typeof inst.getCredentialStatus === 'function') {
+            instances.push(await inst.getCredentialStatus())
+          }
+        }
+        return { instances }
+      })
+
       regPost(SWITCHES_ROUTE_PATH, async (body) => {
         const instanceId = String(body?.instanceId || '').trim()
         if (!instanceId) {
@@ -313,6 +324,33 @@ export function installStatusRoute(ctx, hub) {
           return { statusCode: res?.statusCode || 400, body: { error: res?.error || 'persona save failed' } }
         }
         return { body: { instance: res.persona } }
+      })
+
+      regPost(CREDENTIALS_ROUTE_PATH, async (body) => {
+        const found = findInstance(body)
+        if (found.error) return found.error
+        const { inst } = found
+        if (body?.clear === true) {
+          if (typeof inst.clearCredentials !== 'function') {
+            return { statusCode: 400, body: { error: 'instance does not support clearCredentials' } }
+          }
+          const res = await inst.clearCredentials()
+          if (!res?.ok) {
+            return { statusCode: res?.statusCode || 503, body: { error: res?.error || 'clear credentials failed' } }
+          }
+          return { body: { instance: res.instance } }
+        }
+        if (typeof inst.saveCredentials !== 'function') {
+          return { statusCode: 400, body: { error: 'instance does not support saveCredentials' } }
+        }
+        const res = await inst.saveCredentials({
+          appId: body?.appId,
+          appSecret: body?.appSecret,
+        })
+        if (!res?.ok) {
+          return { statusCode: res?.statusCode || 400, body: { error: res?.error || 'save credentials failed' } }
+        }
+        return { body: { started: res.started, probe: res.probe || null, instance: res.instance } }
       })
 
       regPost(MEMORY_ARCHIVE_ROUTE_PATH, async (body) => {

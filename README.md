@@ -4,10 +4,10 @@
 
 <p align="center">
   <a href="https://gsskvn.github.io/dsh-qq/"><img src="https://img.shields.io/badge/Showcase-GitHub%20Pages-0ea5e9?style=flat-square" alt="Showcase" /></a>
-  <img src="https://img.shields.io/badge/DSH-0.3.x-2563eb?style=flat-square" alt="DSH 0.3.x" />
+  <img src="https://img.shields.io/badge/DSH-0.3.x%20%7C%200.4.x-2563eb?style=flat-square" alt="DSH 0.3.x / 0.4.x" />
   <img src="https://img.shields.io/badge/Node-%3E%3D22-16a34a?style=flat-square" alt="Node >= 22" />
   <img src="https://img.shields.io/badge/Dependencies-0%20npm-6366f1?style=flat-square" alt="Zero npm Dependencies" />
-  <img src="https://img.shields.io/badge/Tests-110%20passing-16a34a?style=flat-square" alt="Tests 110 passing" />
+  <img src="https://img.shields.io/badge/Tests-114%20passing-16a34a?style=flat-square" alt="Tests 114 passing" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-slate?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -22,7 +22,7 @@
 
 ---
 
-`@gsskvn/dsh-qq` 是一个面向 **DeepSeek Harness (DSH 0.3.x)** 的**净室重写、零第三方 npm 运行时依赖、多实例** QQ 官方机器人插件。代码层内置 GIF 解码与 Edge-TTS 客户端，不硬依赖任何第三方表情包或语音插件；云端 TTS 密钥与外部表情图包目录（例如 `~/.dsh/meme-packs`）均为**可选配置**。
+`@gsskvn/dsh-qq` 是一个面向 **DeepSeek Harness (DSH 0.3.x / 0.4.x)** 的**净室重写、零第三方 npm 运行时依赖、多实例** QQ 官方机器人插件。代码层内置 GIF 解码与 Edge-TTS 客户端，不硬依赖任何第三方表情包或语音插件；云端 TTS 密钥与外部表情图包目录（例如 `~/.dsh/meme-packs`）均为**可选配置**。
 
 它将协议桥接、会话隔离、隐私模式、多模态与 GIF 拆帧、四级语音链、安全文件收发、审批桥以及侧边栏控制中心整合在一个干净、可测试、可脱敏开源的 ESM 包中。
 
@@ -83,12 +83,14 @@ flowchart LR
 
 ### 3. 写入凭据并启动
 
-在 DSH 凭据页按实例 ID（`-` 转 `_` 后大写）填写：
+打开左侧栏 **「QQ 机器人 → 状态与凭据」**，在 **「QQ 机器人账号凭据（AppID / AppSecret）」** 卡片里直接填写并点击 **「保存并连接」**——插件会自动将凭据加密写入 DSH 凭据库、做只读连通校验并热重连上线（配置文件与日志中零明文）。
+
+你也可以直接在 DSH **设置 → 凭据** 页面按实例 ID（`-` 转 `_` 后大写）手动添加：
 
 - `DSH_QQ_<INSTANCE>_APP_ID`
 - `DSH_QQ_<INSTANCE>_APP_SECRET`
 
-> 重启 DSH 后，打开左侧栏「QQ 机器人」即可管理功能开关、查看健康状态、浏览记忆或试听语音。
+> 完成后即可在左侧栏「QQ 机器人」管理功能开关、自定义人设、查看健康状态、浏览记忆或试听语音。
 
 ## 三种运行模式
 
@@ -124,8 +126,8 @@ flowchart LR
 
 全部 HTTP 接口（前缀 `/plugins/dsh-qq/api`）均强制同源/回环校验与 `Cache-Control: no-store`；所有 `POST` 接口额外强制 `application/json`：
 
-- `GET`: `/status`、`/health`、`/memories`、`/stickers`、`/identities`、`/probe`、`/switches`、`/persona`
-- `POST`: `/switches`、`/persona`、`/memory-archive`、`/voice-preview`、`/voice-test`、`/push`
+- `GET`: `/status`、`/health`、`/memories`、`/stickers`、`/identities`、`/probe`、`/switches`、`/persona`、`/credentials`
+- `POST`: `/switches`、`/persona`、`/credentials`、`/memory-archive`、`/voice-preview`、`/voice-test`、`/push`
 
 ## 离线诊断 CLI（`scripts/doctor.mjs`）
 
@@ -181,7 +183,7 @@ export function apply(ctx) {
 ```bash
 npm run check:syntax   # node --check 检查 src/, scripts/, test/
 npm run check:privacy  # 扫描真实 openid/AppID/密钥/私密路径（支持 .privacy-local.json）
-npm test               # 运行 node --test 行为与接线测试（110 项）
+npm test               # 运行 node --test 行为与接线测试（114 项）
 npm run check          # 一次性运行以上全部检查
 ```
 

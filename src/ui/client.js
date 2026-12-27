@@ -91,6 +91,12 @@ window.__ModuleLoader__.load({
       '.dshqq-textarea{min-height:76px;resize:vertical;line-height:1.5;}',
       '.dshqq-persona-box{margin-top:8px;}',
       '.dshqq-persona-area{min-height:190px;font-size:12.5px;line-height:1.65;}',
+      '.dshqq-cred-summary{padding:9px 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,0.2));background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,0.06));font-size:12px;line-height:1.7;margin-bottom:12px;}',
+      '.dshqq-cred-secret-row{display:flex;gap:8px;align-items:center;}',
+      '.dshqq-cred-secret-row .dshqq-input{flex:1 1 auto;}',
+      '.dshqq-callout{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:10px;border:1px solid rgba(217,119,6,0.35);background:rgba(245,158,11,0.1);color:#92400e;font-size:12px;margin-bottom:12px;flex-wrap:wrap;}',
+      '.dshqq-chip-ok{color:#15803d;border-color:rgba(22,163,74,0.35);background:rgba(22,163,74,0.12);}',
+      '.dshqq-btn-danger{color:#b91c1c;border-color:rgba(220,38,38,0.35);background:rgba(220,38,38,0.08);}',
       '.dshqq-hint{font-size:11px;color:var(--dsw-alias-label-tertiary,#6b7280);line-height:1.5;}',
       '.dshqq-audio-box{margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,0.2));background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,0.06));}',
       '.dshqq-audio{width:100%;height:34px;margin-top:6px;}',
@@ -191,6 +197,7 @@ window.__ModuleLoader__.load({
         status: null,
         switches: null,
         persona: null,
+        credentials: null,
         health: null,
         memories: null,
         stickers: null,
@@ -204,6 +211,21 @@ window.__ModuleLoader__.load({
 
       var personaDraftState = React.useState(null)
       var personaDraft = personaDraftState[0], setPersonaDraft = personaDraftState[1]
+
+      var credAppIdState = React.useState('')
+      var credAppId = credAppIdState[0], setCredAppId = credAppIdState[1]
+
+      var credAppSecretState = React.useState('')
+      var credAppSecret = credAppSecretState[0], setCredAppSecret = credAppSecretState[1]
+
+      var credShowSecretState = React.useState(false)
+      var credShowSecret = credShowSecretState[0], setCredShowSecret = credShowSecretState[1]
+
+      var credConfirmClearState = React.useState(false)
+      var credConfirmClear = credConfirmClearState[0], setCredConfirmClear = credConfirmClearState[1]
+
+      var credProbeState = React.useState(null)
+      var credProbeResult = credProbeState[0], setCredProbeResult = credProbeState[1]
 
       var busyState = React.useState(false)
       var busy = busyState[0], setBusy = busyState[1]
@@ -275,12 +297,16 @@ window.__ModuleLoader__.load({
         fetchJson('status', '/plugins/dsh-qq/api/status')
         fetchJson('switches', '/plugins/dsh-qq/api/switches')
         fetchJson('persona', '/plugins/dsh-qq/api/persona')
+        fetchJson('credentials', '/plugins/dsh-qq/api/credentials')
       }, [])
 
       React.useEffect(function () {
         if (tab === 'switches') fetchJson('switches', '/plugins/dsh-qq/api/switches')
         if (tab === 'persona') fetchJson('persona', '/plugins/dsh-qq/api/persona')
-        if (tab === 'status') fetchJson('status', '/plugins/dsh-qq/api/status')
+        if (tab === 'status') {
+          fetchJson('status', '/plugins/dsh-qq/api/status')
+          fetchJson('credentials', '/plugins/dsh-qq/api/credentials')
+        }
         if (tab === 'health') fetchJson('health', '/plugins/dsh-qq/api/health')
         if (tab === 'memories') fetchJson('memories', '/plugins/dsh-qq/api/memories')
         if (tab === 'stickers') {
@@ -308,6 +334,11 @@ window.__ModuleLoader__.load({
         setSelectedId(id)
         setDraft({})
         setPersonaDraft(null)
+        setCredAppId('')
+        setCredAppSecret('')
+        setCredShowSecret(false)
+        setCredConfirmClear(false)
+        setCredProbeResult(null)
         setToastMsg('')
         setErrMsg('')
         setVoicePreview(null)
@@ -886,10 +917,203 @@ window.__ModuleLoader__.load({
         )
       }
 
+      function getActiveCredSnap() {
+        var list = (data.credentials && data.credentials.instances) || []
+        var matched = list.filter(function (x) { return x.instanceId === activeId })
+        return matched[0] || list[0] || null
+      }
+
+      function credSourceLabel(src) {
+        if (src === 'credentials') return 'DSH 加密凭据库'
+        if (src === 'config') return '配置文件'
+        if (src === 'env') return '环境变量'
+        return '未填写'
+      }
+
+      function saveCredentialsForm() {
+        var cred = getActiveCredSnap()
+        if (!cred) return
+        var idVal = credAppId.trim()
+        var secVal = credAppSecret.trim()
+        if (!idVal && !secVal) return
+        setToolBusy('creds-save')
+        setErrMsg('')
+        setToastMsg('')
+        setCredConfirmClear(false)
+        setCredProbeResult(null)
+        postJson('/plugins/dsh-qq/api/credentials', {
+          instanceId: cred.instanceId,
+          appId: idVal,
+          appSecret: secVal,
+        })
+          .then(function (json) {
+            if (!json || !json.ok) {
+              setErrMsg((json && json.error) || '凭据保存失败')
+              return
+            }
+            setCredAppId('')
+            setCredAppSecret('')
+            setCredShowSecret(false)
+            if (json.probe) setCredProbeResult(json.probe)
+            if (json.probe && json.probe.ok) {
+              setToastMsg('凭据已加密保存并验证连通（' + (json.probe.gatewayHost || 'ok') + ' · ' + json.probe.latencyMs + 'ms）')
+            } else if (json.probe && !json.probe.ok) {
+              setErrMsg('凭据已保存，但连通校验未通过：' + (json.probe.message || '请核对 AppID / AppSecret'))
+            } else if (json.started) {
+              setToastMsg('凭据已加密保存，正在自动重连…')
+            } else {
+              setToastMsg('凭据已加密保存（请补全 AppID 与 AppSecret 后自动连接）')
+            }
+            fetchJson('credentials', '/plugins/dsh-qq/api/credentials')
+            fetchJson('status', '/plugins/dsh-qq/api/status')
+            if (data.health) fetchJson('health', '/plugins/dsh-qq/api/health')
+          })
+          .catch(function (e) { setErrMsg(String((e && e.message) || e)) })
+          .finally(function () { setToolBusy('') })
+      }
+
+      function clearCredentialsForm() {
+        var cred = getActiveCredSnap()
+        if (!cred) return
+        setToolBusy('creds-clear')
+        setErrMsg('')
+        setToastMsg('')
+        setCredConfirmClear(false)
+        setCredProbeResult(null)
+        postJson('/plugins/dsh-qq/api/credentials', {
+          instanceId: cred.instanceId,
+          clear: true,
+        })
+          .then(function (json) {
+            if (!json || !json.ok) {
+              setErrMsg((json && json.error) || '清除凭据失败')
+              return
+            }
+            setCredAppId('')
+            setCredAppSecret('')
+            setToastMsg('已清除本实例在 DSH 凭据库中的 AppID 与 AppSecret')
+            fetchJson('credentials', '/plugins/dsh-qq/api/credentials')
+            fetchJson('status', '/plugins/dsh-qq/api/status')
+            if (data.health) fetchJson('health', '/plugins/dsh-qq/api/health')
+          })
+          .catch(function (e) { setErrMsg(String((e && e.message) || e)) })
+          .finally(function () { setToolBusy('') })
+      }
+
+      function renderCredentialsCard() {
+        var cred = getActiveCredSnap()
+        if (!cred) return null
+        var busyCred = toolBusy === 'creds-save' || toolBusy === 'creds-clear'
+        var canSave = Boolean(cred.writable && !busyCred && (credAppId.trim() || credAppSecret.trim()))
+        return h('div', { className: 'dshqq-panel' },
+          h('div', { className: 'dshqq-row-head' },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+              h('strong', { style: { fontSize: '14px' } }, 'QQ 机器人账号凭据（AppID / AppSecret）'),
+              cred.configured
+                ? h('span', { className: 'dshqq-chip dshqq-chip-ok' }, '已配置')
+                : h('span', { className: 'dshqq-chip dshqq-chip-warn' }, '未配置'),
+              h('span', { className: 'dshqq-chip' }, credSourceLabel(cred.source)),
+            ),
+          ),
+          h('div', { className: 'dshqq-cred-summary' },
+            h('div', null,
+              h('strong', null, 'AppID：'),
+              cred.hasAppId ? ('已配置（' + (cred.appIdMasked || '****') + '）') : '未填写',
+              h('span', { style: { opacity: 0.7 } }, ' · 键名：' + cred.appIdRef),
+            ),
+            h('div', null,
+              h('strong', null, 'AppSecret：'),
+              cred.hasAppSecret ? '已保存（已隐藏）' : '未填写',
+              h('span', { style: { opacity: 0.7 } }, ' · 键名：' + cred.appSecretRef),
+            ),
+          ),
+          (cred.source === 'config' || cred.source === 'env') ? h('div', { className: 'dshqq-hint', style: { color: '#b45309', marginBottom: '10px' } },
+            '提示：当前实例正在使用' + credSourceLabel(cred.source) + '中的凭据，其优先级高于 DSH 加密凭据库。',
+          ) : null,
+          cred.writable ? h('div', null,
+            h('div', { className: 'dshqq-field' },
+              h('label', { className: 'dshqq-label' }, 'QQ 机器人 AppID'),
+              h('input', {
+                type: 'text',
+                className: 'dshqq-input',
+                autoComplete: 'off',
+                disabled: busyCred,
+                value: credAppId,
+                onChange: function (e) { setCredAppId(e.target.value) },
+                placeholder: cred.hasAppId ? '输入新的 AppID（留空则保持原值）' : '输入 QQ 开放平台 AppID',
+              }),
+            ),
+            h('div', { className: 'dshqq-field' },
+              h('label', { className: 'dshqq-label' }, 'QQ 机器人 AppSecret'),
+              h('div', { className: 'dshqq-cred-secret-row' },
+                h('input', {
+                  type: credShowSecret ? 'text' : 'password',
+                  className: 'dshqq-input',
+                  autoComplete: 'new-password',
+                  disabled: busyCred,
+                  value: credAppSecret,
+                  onChange: function (e) { setCredAppSecret(e.target.value) },
+                  placeholder: cred.hasAppSecret ? '输入新的 AppSecret（留空则保持原值）' : '输入 QQ 开放平台 AppSecret',
+                }),
+                h('button', {
+                  type: 'button',
+                  className: 'dshqq-btn',
+                  disabled: busyCred,
+                  onClick: function () { setCredShowSecret(!credShowSecret) },
+                }, credShowSecret ? '隐藏' : '显示'),
+              ),
+            ),
+            h('div', { className: 'dshqq-hint', style: { marginBottom: '10px' } },
+              '安全说明：凭据直接加密写入 DSH 凭据库，不会以明文写入配置文件或日志；保存后立即验证并自动重连，无需重启 DSH。',
+            ),
+            credProbeResult ? h('div', {
+              className: 'dshqq-hint',
+              style: { marginBottom: '10px', color: credProbeResult.ok ? '#15803d' : '#b91c1c', fontWeight: 600 },
+            }, credProbeResult.ok
+              ? ('连通校验通过：' + (credProbeResult.gatewayHost || 'ok') + '（' + credProbeResult.latencyMs + 'ms）')
+              : ('连通校验未通过：' + (credProbeResult.message || '请核对凭据'))) : null,
+            h('div', { className: 'dshqq-footer', style: { paddingTop: '4px' } },
+              cred.source === 'credentials' || cred.hasAppId || cred.hasAppSecret ? (
+                credConfirmClear
+                  ? h('div', { className: 'dshqq-btn-row' },
+                      h('button', {
+                        type: 'button',
+                        className: 'dshqq-btn dshqq-btn-danger',
+                        disabled: busyCred,
+                        onClick: clearCredentialsForm,
+                      }, toolBusy === 'creds-clear' ? '清除中…' : '确认清除凭据？'),
+                      h('button', {
+                        type: 'button',
+                        className: 'dshqq-btn',
+                        disabled: busyCred,
+                        onClick: function () { setCredConfirmClear(false) },
+                      }, '取消'),
+                    )
+                  : h('button', {
+                      type: 'button',
+                      className: 'dshqq-btn',
+                      disabled: busyCred,
+                      onClick: function () { setCredConfirmClear(true) },
+                    }, '清除凭据')
+              ) : h('span', null),
+              h('button', {
+                type: 'button',
+                className: 'dshqq-btn dshqq-btn-primary',
+                disabled: !canSave,
+                onClick: saveCredentialsForm,
+              }, toolBusy === 'creds-save' ? '保存并连接中…' : '保存并连接'),
+            ),
+          ) : h('div', { className: 'dshqq-hint' },
+            '当前运行环境未挂载可写凭据服务，请前往 DSH「设置 → 凭据」手动填写：' + cred.appIdRef + ' 与 ' + cred.appSecretRef + '。',
+          ),
+        )
+      }
+
       function renderStatus() {
         var list = filterByActive(statusList)
         var extras = (data.status && data.status.extraSections) || []
         return h('div', null,
+          renderCredentialsCard(),
           h('div', { style: { display: 'flex', gap: '8px', marginBottom: '10px' } },
             h('button', {
               type: 'button',
@@ -1304,6 +1528,19 @@ window.__ModuleLoader__.load({
             }, pair[1])
           }),
         ),
+        (function () {
+          if (tab === 'status') return null
+          var actSt = statusList.filter(function (x) { return x.instanceId === activeId })[0]
+          if (!actSt || actSt.state !== 'unconfigured') return null
+          return h('div', { className: 'dshqq-callout' },
+            h('span', null, '当前实例尚未配置 QQ 机器人账号凭据（AppID / AppSecret），填好后即可自动连接上线。'),
+            h('button', {
+              type: 'button',
+              className: 'dshqq-btn dshqq-btn-primary',
+              onClick: function () { setTab('status'); setToastMsg('') },
+            }, '前往填写凭据'),
+          )
+        })(),
         errMsg ? h('div', { className: 'dshqq-toast dshqq-toast-err' }, errMsg) : null,
         toastMsg ? h('div', { className: 'dshqq-toast dshqq-toast-ok' }, toastMsg) : null,
         tab === 'switches' ? renderSwitches()

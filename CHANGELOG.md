@@ -2,6 +2,17 @@
 
 All notable changes to `@gsskvn/dsh-qq` are documented in this file.
 
+## 0.1.1 — 2026-12-27
+
+### Added
+- **In-Panel Credentials Management**: Added an encrypted **QQ 机器人账号凭据（AppID / AppSecret）** form card inside Control Center → 「状态与凭据」 backed by CSRF-hardened `GET/POST /plugins/dsh-qq/api/credentials` endpoints (total 16 routes: `9 GET` + `7 POST`).
+  - Writes directly to DSH's encrypted `credentials` store via optional `@deepseek-ai/dsh-credentials` wrapping (zero plaintext in config files or logs).
+  - Supports partial updates, masked status display, password visibility toggle, two-step clear confirmation, unconfigured top callout banner, read-only connectivity probe, and live auto-reconnect without restarting DSH.
+- **DSH 0.4.x & Node 24 Compatibility**:
+  - Widened `engines.dsh` to `>=0.3.0-rc.1 <0.5.0-0` to support both DSH 0.3.x and DSH 0.4.x.
+  - Expanded GitHub Actions CI matrix to Node `[22, 24]` and verified **114/114** passing tests on DSH `0.4.0-rc.1`'s bundled Node `v24.22.3`.
+  - Updated README, SPEC, banner, and interactive GitHub Pages showcase (including the new 「状态与凭据」 tab).
+
 ## 0.1.0 — 2026-12-27
 
 Initial public release of `@gsskvn/dsh-qq`, a clean-room, zero-dependency QQ Official Bot plugin for **DeepSeek Harness (DSH 0.3.x)**.

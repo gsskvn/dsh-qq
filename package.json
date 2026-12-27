@@ -1,7 +1,7 @@
 {
   "name": "@gsskvn/dsh-qq",
   "displayName": "QQ 机器人 (@gsskvn/dsh-qq)",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Clean-room QQ Official Bot plugin for DeepSeek Harness (DSH): multi-instance credential namespaces, privacy mode & runtime feature toggles, safe session IDs, native multimodal & GIF frames, TTS/ASR voice pipeline, approval bridge, memory, stickers, and extensible hook API.",
   "keywords": [
     "deepseek",
@@ -59,7 +59,7 @@
   },
   "engines": {
     "node": ">=22.0.0",
-    "dsh": ">=0.3.0-rc.1 <0.4.0"
+    "dsh": ">=0.3.0-rc.1 <0.5.0-0"
   },
   "scripts": {
     "test": "node --test",

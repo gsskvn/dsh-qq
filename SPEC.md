@@ -6,7 +6,7 @@
 - 以**净室重写**方式构建零个人硬编码、可独立发布与开源的 DeepSeek Harness (DSH) QQ 官方机器人插件（`@gsskvn/dsh-qq`）。
 - 支持同一 DSH 宿主内挂载多个 QQ 机器人实例（`companion` / `mirror` / `assistant` 三种显式模式），每个实例拥有独立的凭据命名空间与状态展示。
 - 暴露清晰的 `ctx.qq` 扩展服务接口，使外部或私有扩展包可以在**零代码复制**的前提下挂接运维、旧数据兼容层与个性化逻辑。
-- 原生对齐 **DSH 0.3.x** 与 **Node >= 22**，跨平台（Windows / macOS / Linux），无 bash 安装脚本依赖。
+- 原生对齐 **DSH 0.3.x / 0.4.x** 与 **Node >= 22**，跨平台（Windows / macOS / Linux），无 bash 安装脚本依赖。
 
 ### 非目标
 - 不在本包中硬编码任何个人 openid、AppID、AppSecret、群名、人设文本、本机盘符或私有脚本路径。
@@ -199,7 +199,7 @@ ops:
   - `DSH_QQ_<INSTANCE_ID_UPPER>_APP_SECRET`
 - 若配置了 `account.credentialPrefix`，则覆盖完整前缀（不含 `_APP_ID` / `_APP_SECRET` 后缀），且启动时校验全局唯一。
 - 凭据缺失或冲突时 fail-soft（仅停用该实例，绝不抛出未捕获异常拖崩宿主）。
-- 实时状态 UI 通过 **可选注入** `ctx.inject(['webServer'], ...)` 注册 HTTP 只读状态端点（例如 `/plugins/dsh-qq/api/status`），强制同源校验、`Cache-Control: no-store`，绝不返回 token/secret/错误堆栈；无 `webServer` 时静默降级。**严禁将 `webServer` 写入顶层硬 `inject`**，也不注册自定义 `remote` 服务。
+- 实时状态与凭据管理通过 **可选注入** `ctx.inject(['webServer'], ...)` 注册 HTTP 端点（`/plugins/dsh-qq/api/status`、`/credentials` 等），强制同源校验与 `Cache-Control: no-store`（写入端点额外强制 `POST` + `application/json`），绝不返回明文 token/secret/完整 AppID 或错误堆栈；控制中心支持直接加密写入 DSH `credentials` 服务并自动校验重连；无 `webServer` 时静默降级。**严禁将 `webServer` 写入顶层硬 `inject`**，也不注册自定义 `remote` 服务。
 
 ---
 

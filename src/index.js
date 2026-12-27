@@ -1,7 +1,7 @@
 /**
  * `@gsskvn/dsh-qq` main plugin entry.
  *
- * Clean, zero-dependency ESM plugin for DeepSeek Harness (DSH 0.3.x).
+ * Clean, zero-dependency ESM plugin for DeepSeek Harness (DSH 0.3.x / 0.4.x).
  * Optional services (`webServer`, `credentials`) are never placed in top-level
  * `inject` so headless or older hosts never stall during boot.
  */
