@@ -1,0 +1,25 @@
+{
+  "plugin": {
+    "title": "QQ Bot",
+    "description": "Clean-room QQ Official Bot plugin for DeepSeek Harness with multi-instance support, privacy mode & hot-applied feature toggles, safe session IDs, multimodal media & GIF frames, voice pipeline, approval bridge, memory, stickers, and extensible hooks."
+  },
+  "settings": {
+    "navLabel": "QQ Bot",
+    "cardLabel": "QQ Bot",
+    "title": "QQ Bot Control Center (@gsskvn/dsh-qq)",
+    "subtitle": "Manage privacy mode and runtime feature toggles per instance (hot-applied without restarting DSH), plus read-only status, memories, health, and stickers.",
+    "backToChat": "Back to Chat",
+    "tabSwitches": "Switches",
+    "tabPersona": "Persona",
+    "tabStatus": "Status & Creds",
+    "tabMemories": "Memories",
+    "tabHealth": "Health",
+    "tabStickers": "Stickers & ACL",
+    "tabTools": "Quick Tools",
+    "statusLoading": "Loading status...",
+    "statusOnline": "Online",
+    "statusReconnecting": "Reconnecting",
+    "statusOffline": "Offline",
+    "statusUnconfigured": "Not configured"
+  }
+}

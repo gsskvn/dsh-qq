@@ -1,0 +1,6 @@
+# Default bundle patch for @gsskvn/dsh-qq.
+# Intentionally empty so bundling this package registers its DSH UI (left sidebar,
+# settings section, and Plugins page card) without spawning an unconfigured bot.
+# Configure one or more bot instances in your profile/home cordis.patch.yml.
+# See examples/cordis.patch.example.yml for a sanitized template.
+[]

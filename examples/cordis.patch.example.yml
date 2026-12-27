@@ -1,0 +1,175 @@
+# Sanitized multi-instance example for ~/.dsh/cordis.patch.yml
+# Replace placeholder openids with your bot-scoped openids from event logs.
+# Store AppID/AppSecret in DSH credentials using DSH_QQ_<INSTANCE_UPPER>_APP_ID / _APP_SECRET.
+# Zero plaintext secrets are stored in YAML.
+
+# Companion mode: warmer, human-like prompts, optional memory/stickers/kaomoji/voice.
+- insert:
+    - id: dsh-qq-companion
+      name: '@gsskvn/dsh-qq'
+      config:
+        instance:
+          id: 'companion'
+          mode: 'companion'
+          title: 'Companion Bot'
+        account:
+          sandbox: false
+          transport: 'websocket'
+        session:
+          cwd: '~/dsh-qq-workspace'
+          scope: 'shared'
+          workspaceIsolation: false
+          agentPreset: 'chat'
+          provider: 'deepseek-official'
+          model: 'deepseek-flash'
+          reasoningEffort: 'low'
+          toolAllow:
+            - web_search
+            - web_fetch
+            - qq_meme
+        prompts:
+          timeNotice: true
+          chatScopeNotice: true
+          visibilityTag: true
+          chatNamesFile: '~/dsh-qq-workspace/_聊天名字.json'
+          # persona: ''          # Optional: default persona text (can also be edited live in Control Center -> Persona)
+          # personaRole: 'companion'
+        access:
+          allowFrom: ['00000000000000000000000000000000']
+          groupAllowFrom: []
+          ownerOpenids: ['00000000000000000000000000000000']
+          alwaysReply: []
+          alwaysReplyNames: []
+        privacy:
+          enabled: true
+          isolateSharedInGroup: true
+        memory:
+          enabled: true
+          mode: 'unified'
+          injectMainInPrompt: false
+          maxBytes: 12288
+          privateOnlyMaxBytes: 4096
+          shared:
+            enabled: true
+            maxBytes: 4096
+          archive:
+            enabled: true
+            intervalDays: 7
+        media:
+          imagesEnabled: true
+          gifFrames: true
+          gifFrameCount: 4
+          voiceInbound: true
+        voice:
+          enabled: false
+          allowInGroup: false
+          maxChars: 160
+          chain: ['minimax', 'xiaomi', 'local', 'edge']
+          providers:
+            minimax:
+              keyFile: '~/.dsh/secrets/minimax-tts.key'
+            xiaomi:
+              keyFile: '~/.dsh/secrets/xiaomi-tts.key'
+              # voice: 'mimo_default'  # Optional: override with any preset voice name supported by your TTS provider
+        group:
+          ambientContextSize: 20
+          noMentionChance: 0.1
+        features:
+          stickers:
+            enabled: true
+            keepScope: 'owner-images'
+            maxItems: 60
+            chance: 0.15
+          meme:
+            enabled: false
+            libraryDir: '~/.dsh/meme-packs'
+          kaomoji:
+            enabled: true
+            chance: 0.2
+          music:
+            enabled: false
+            maxChars: 1200
+          testMode:
+            enabled: false
+            triggerWord: ''
+        ops:
+          approval:
+            enabled: true
+            timeoutMs: 300000
+          slashCommands: true
+          restart:
+            enabled: false
+          logs:
+            debug: false
+
+# Mirror mode (live session mirror): attaches QQ directly to an active DSH desktop session
+# so you can continue the exact same conversation from your phone while away from the PC.
+- insert:
+    - id: dsh-qq-mirror
+      name: '@gsskvn/dsh-qq'
+      config:
+        instance:
+          id: 'mirror'
+          mode: 'mirror'
+          title: 'Mirror Bot'
+        account:
+          sandbox: false
+        session:
+          cwd: '~/dsh-workspace'
+          dataDir: 'qq-data/mirror'
+          workspaceIsolation: false
+          adoptLiveSession: true
+          contextWarn: false
+          contextRotateKb: 0
+          mirrorWebToQQ: false
+        access:
+          allowFrom: ['00000000000000000000000000000000']
+          ownerOpenids: ['00000000000000000000000000000000']
+        privacy:
+          enabled: false
+        memory:
+          enabled: false
+          shared:
+            enabled: false
+        ops:
+          restart:
+            enabled: false
+          outbound:
+            progressMarkers: true
+            plainTextForQQ: true
+
+# Assistant mode: concise, work-oriented prompts with safe inbound/outbound file handling.
+- insert:
+    - id: dsh-qq-assistant
+      name: '@gsskvn/dsh-qq'
+      config:
+        instance:
+          id: 'assistant'
+          mode: 'assistant'
+          title: 'Work Assistant'
+        account:
+          sandbox: false
+        session:
+          cwd: '~/dsh-workspace'
+          dataDir: 'qq-data/assistant'
+          allowedSendDirs:
+            - '~/dsh-work-files'
+          workspaceIsolation: false
+          agentPreset: 'standard'
+          provider: 'deepseek-official'
+          model: 'deepseek-flash'
+        prompts:
+          chatScopeNotice: true
+          visibilityTag: true
+        access:
+          allowFrom: ['00000000000000000000000000000000']
+          ownerOpenids: ['00000000000000000000000000000000']
+        media:
+          filesEnabled: true
+          fileDir: '~/dsh-work-files/_qq_inbox'
+          maxFileBytes: 52428800
+          maxFilesPerMsg: 5
+        ops:
+          outbound:
+            progressMarkers: true
+            plainTextForQQ: true

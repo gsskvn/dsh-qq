@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>@gsskvn/dsh-qq — DeepSeek Harness QQ 官方机器人插件</title>
+  <meta name="description" content="Clean-room, zero-dependency, multi-instance QQ Official Bot plugin for DeepSeek Harness (DSH 0.3.x) with Privacy Mode, hot-applied Control Center, GIF frame decoding, 4-tier TTS fallback, and extensible ctx.qq hooks." />
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-elev: rgba(15, 23, 42, 0.72);
+      --bg-solid: #0f172a;
+      --bg-card: rgba(15, 23, 42, 0.56);
+      --bg-soft: rgba(148, 163, 184, 0.08);
+      --line: rgba(148, 163, 184, 0.18);
+      --line-strong: rgba(56, 189, 248, 0.45);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --subtle: #64748b;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --accent-bg: rgba(56, 189, 248, 0.12);
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --code-bg: #050811;
+      --shadow: 0 24px 70px rgba(2, 6, 23, 0.55);
+      --glow-a: rgba(56, 189, 248, 0.22);
+      --glow-b: rgba(99, 102, 241, 0.22);
+    }
+
+    html[data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-elev: rgba(255, 255, 255, 0.88);
+      --bg-solid: #ffffff;
+      --bg-card: rgba(255, 255, 255, 0.92);
+      --bg-soft: rgba(15, 23, 42, 0.04);
+      --line: rgba(15, 23, 42, 0.12);
+      --line-strong: rgba(37, 99, 235, 0.45);
+      --text: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --accent-bg: rgba(2, 132, 199, 0.1);
+      --code-bg: #0f172a;
+      --shadow: 0 20px 60px rgba(15, 23, 42, 0.08);
+      --glow-a: rgba(14, 165, 233, 0.13);
+      --glow-b: rgba(99, 102, 241, 0.11);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(900px 520px at 14% -8%, var(--glow-a), transparent 60%),
+        radial-gradient(820px 460px at 90% 4%, var(--glow-b), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 75%);
+      z-index: 0;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    .wrap { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* Nav */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--bg) 78%, transparent);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 62px;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+    .brand-icon {
+      width: 30px; height: 30px; border-radius: 9px;
+      display: grid; place-items: center;
+      border: 1px solid var(--line); background: var(--bg-soft);
+      color: var(--text);
+    }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 13px; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .icon-btn {
+      width: 34px; height: 34px; border-radius: 9px;
+      border: 1px solid var(--line); background: var(--bg-soft);
+      color: var(--text); cursor: pointer; display: grid; place-items: center;
+      font-size: 14px; transition: border-color 0.15s;
+    }
+    .icon-btn:hover { border-color: var(--line-strong); }
+
+    /* Hero */
+    .hero { padding: 72px 0 42px; text-align: center; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 14px; border-radius: 999px;
+      border: 1px solid var(--line-strong); background: var(--accent-bg);
+      color: var(--accent); font-size: 12px; font-weight: 600;
+      margin-bottom: 22px;
+    }
+    .dot-pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.2); }
+    h1 {
+      margin: 0 auto 18px;
+      max-width: 820px;
+      font-size: clamp(34px, 5.8vw, 58px);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+    }
+    .grad {
+      background: linear-gradient(95deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero p {
+      margin: 0 auto 30px;
+      max-width: 660px;
+      font-size: clamp(15px, 2vw, 18px);
+      color: var(--muted);
+    }
+    .cta-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 22px; border-radius: 11px;
+      font-size: 14px; font-weight: 600;
+      border: 1px solid var(--line); background: var(--bg-card); color: var(--text);
+      cursor: pointer; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--line-strong); }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #4f46e5);
+      border-color: transparent; color: #fff;
+      box-shadow: 0 10px 30px rgba(14, 165, 233, 0.28);
+    }
+
+    .stats {
+      margin: 44px auto 0;
+      max-width: 780px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .stat {
+      padding: 16px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--bg-card);
+    }
+    .stat strong { display: block; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+    .stat span { font-size: 12px; color: var(--muted); }
+
+    /* Sections */
+    section { padding: 48px 0; }
+    .sec-head { text-align: center; margin-bottom: 28px; }
+    .sec-head h2 { margin: 0 0 8px; font-size: clamp(24px, 3.2vw, 34px); letter-spacing: -0.02em; }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 15px; }
+
+    /* Interactive Control Center Mockup */
+    .mockup {
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: var(--bg-elev);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      min-height: 430px;
+    }
+    .mock-side {
+      border-right: 1px solid var(--line);
+      padding: 16px 12px;
+      background: var(--bg-soft);
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .mock-win-dots { display: flex; gap: 6px; padding: 2px 6px 14px; }
+    .mock-win-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); display: block; }
+    .mock-nav-item {
+      display: flex; align-items: center; gap: 9px;
+      padding: 8px 10px; border-radius: 9px;
+      font-size: 13px; color: var(--muted);
+    }
+    .mock-nav-item.is-active {
+      background: var(--bg-card); color: var(--text); font-weight: 600;
+      border: 1px solid var(--line);
+    }
+    .mock-main { padding: 20px 24px 26px; }
+    .mock-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .mock-title-row h3 { margin: 0; font-size: 17px; }
+    .mock-badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: var(--accent-bg); color: var(--accent); border: 1px solid var(--line-strong);
+    }
+    .inst-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .inst-card {
+      padding: 10px 12px; border-radius: 11px;
+      border: 1px solid var(--line); background: var(--bg-card);
+      color: var(--text); text-align: left; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-family: inherit; transition: border-color 0.15s;
+    }
+    .inst-card.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-bg); }
+    .inst-left { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+    .dot-ok { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+    .chip {
+      padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 600;
+      border: 1px solid var(--line); color: var(--muted);
+    }
+    .chip-priv { color: var(--accent); border-color: var(--line-strong); background: var(--accent-bg); }
+    .mock-tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin-bottom: 14px; overflow-x: auto; }
+    .mock-tab {
+      border: none; background: transparent; color: var(--muted);
+      padding: 7px 2px; font-size: 13px; font-weight: 500;
+      border-bottom: 2px solid transparent; cursor: pointer; font-family: inherit; white-space: nowrap;
+    }
+    .mock-tab.is-active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+    .sw-card {
+      border: 1px solid var(--line); border-radius: 12px;
+      background: var(--bg-card); padding: 12px 14px;
+    }
+    .sw-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .sw-row:first-child { border-top: none; padding-top: 2px; }
+    .sw-row:last-child { padding-bottom: 2px; }
+    .switch {
+      width: 38px; height: 22px; flex: 0 0 38px;
+      border-radius: 999px; border: none; padding: 2px;
+      background: rgba(148, 163, 184, 0.35); cursor: pointer;
+      transition: background 0.16s; margin-top: 2px;
+    }
+    .switch.is-on { background: var(--accent); }
+    .switch:disabled { opacity: 0.45; cursor: not-allowed; }
+    .switch span {
+      display: block; width: 18px; height: 18px; border-radius: 50%;
+      background: #fff; transition: transform 0.16s;
+    }
+    .switch.is-on span { transform: translateX(16px); }
+    .sw-text strong { font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+    .sw-text p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+    .bar-bg { height: 6px; border-radius: 999px; background: var(--bg-soft); margin: 6px 0 12px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+    /* Bento features */
+    .bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .card {
+      padding: 22px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: var(--bg-card);
+      transition: border-color 0.18s, transform 0.18s;
+    }
+    .card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+    .card-ico {
+      width: 38px; height: 38px; border-radius: 10px;
+      display: grid; place-items: center;
+      background: var(--accent-bg); color: var(--accent);
+      border: 1px solid var(--line-strong);
+      font-size: 18px; margin-bottom: 14px;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 16px; }
+    .card p { margin: 0; font-size: 13px; color: var(--muted); }
+
+    /* Code tabs */
+    .code-box {
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      overflow: hidden;
+      background: var(--code-bg);
+      box-shadow: var(--shadow);
+    }
+    .code-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 10px 14px;
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      flex-wrap: wrap;
+    }
+    .code-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .ctab {
+      border: 1px solid transparent; background: transparent;
+      color: #94a3b8; font-size: 12px; font-weight: 600;
+      padding: 5px 10px; border-radius: 7px; cursor: pointer; font-family: inherit;
+    }
+    .ctab.is-active { background: rgba(56, 189, 248, 0.15); color: #bae6fd; border-color: rgba(56, 189, 248, 0.35); }
+    .copy-btn {
+      border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(255, 255, 255, 0.05);
+      color: #e2e8f0; font-size: 12px; font-weight: 600;
+      padding: 5px 12px; border-radius: 7px; cursor: pointer; font-family: inherit;
+    }
+    .copy-btn:hover { border-color: #38bdf8; }
+    pre {
+      margin: 0; padding: 18px 20px; overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px; line-height: 1.65; color: #e2e8f0;
+    }
+
+    /* Security strip */
+    .sec-strip {
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: var(--bg-card);
+      padding: 24px 28px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+    }
+    .sec-item strong { display: block; font-size: 14px; margin-bottom: 4px; }
+    .sec-item span { font-size: 12.5px; color: var(--muted); }
+
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 28px 0 42px;
+      margin-top: 32px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
+    .foot-links a:hover { color: var(--text); }
+
+    @media (max-width: 860px) {
+      .stats, .sec-strip { grid-template-columns: repeat(2, 1fr); }
+      .bento { grid-template-columns: 1fr; }
+      .mockup { grid-template-columns: 1fr; }
+      .mock-side { display: none; }
+      .inst-strip { grid-template-columns: 1fr; }
+      .nav-links .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#top">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 6.5V3.8"/><circle cx="12" cy="2.8" r="1.2" fill="currentColor" stroke="none"/>
+            <path d="M7.6 18.6L4.2 20.5l.8-3.2A6.5 6.5 0 0 1 3.5 13c0-3.6 3.8-6.5 8.5-6.5s8.5 2.9 8.5 6.5-3.8 6.5-8.5 6.5c-1.6 0-3.1-.35-4.4-.9Z"/>
+            <circle cx="9.2" cy="13" r="1.25" fill="currentColor" stroke="none"/>
+            <circle cx="14.8" cy="13" r="1.25" fill="currentColor" stroke="none"/>
+          </svg>
+        </span>
+        <span>@gsskvn/dsh-qq</span>
+      </a>
+      <nav class="nav-links">
+        <a class="hide-sm" href="#preview">控制中心</a>
+        <a class="hide-sm" href="#features">核心特性</a>
+        <a class="hide-sm" href="#quickstart">快速上手</a>
+        <a href="https://github.com/gsskvn/dsh-qq" target="_blank" rel="noopener">GitHub</a>
+        <button id="themeBtn" class="icon-btn" type="button" aria-label="切换亮暗主题" title="切换亮暗主题">◐</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+    <section class="hero">
+      <div class="eyebrow"><span class="dot-pulse"></span>v0.1.0 · DeepSeek Harness 0.3.x · MIT</div>
+      <h1>为 <span class="grad">DeepSeek Harness</span><br/>打造的净室 QQ 官方机器人插件</h1>
+      <p>零第三方 npm 运行时依赖（内置 GIF 解码与 Edge-TTS 客户端；云端密钥与外部表情图包目录均为可选配置），多实例凭据隔离、内置隐私模式、「人设设定」编辑器与侧边栏热开关控制中心，支持颜文字/表情包概率互斥调节。</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#quickstart">快速上手 →</a>
+        <a class="btn" href="https://github.com/gsskvn/dsh-qq" target="_blank" rel="noopener">查看 GitHub 仓库</a>
+      </div>
+      <div class="stats">
+        <div class="stat"><strong>0</strong><span>第三方 npm 依赖</span></div>
+        <div class="stat"><strong>3</strong><span>显式实例模式</span></div>
+        <div class="stat"><strong>18</strong><span>热生效开关与滑块</span></div>
+        <div class="stat"><strong>110</strong><span>行为与接线测试</span></div>
+      </div>
+    </section>
+
+    <section id="preview">
+      <div class="sec-head">
+        <h2>交互式控制中心预览</h2>
+        <p>真实还原 DSH 左侧栏「QQ 机器人」控制中心（以下均为虚构示例数据，可直接点击切换实例与开关）。</p>
+      </div>
+      <div class="mockup">
+        <aside class="mock-side">
+          <div class="mock-win-dots"><i></i><i></i><i></i></div>
+          <div class="mock-nav-item">⊕ 新建会话</div>
+          <div class="mock-nav-item">◫ 插件</div>
+          <div class="mock-nav-item is-active">◉ QQ 机器人</div>
+          <div class="mock-nav-item">⌘ 技能中枢</div>
+          <div class="mock-nav-item">⚙ 设置</div>
+        </aside>
+        <div class="mock-main">
+          <div class="mock-title-row">
+            <h3>QQ 机器人控制中心</h3>
+            <span class="mock-badge">热生效 · 无需重启</span>
+          </div>
+          <div class="inst-strip" id="instStrip"></div>
+          <div class="mock-tabs" id="mockTabs">
+            <button class="mock-tab is-active" data-tab="switches" type="button">功能开关</button>
+            <button class="mock-tab" data-tab="persona" type="button">人设设定</button>
+            <button class="mock-tab" data-tab="memories" type="button">记忆浏览</button>
+            <button class="mock-tab" data-tab="tools" type="button">快捷工具</button>
+          </div>
+          <div id="mockBody"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="sec-head">
+        <h2>核心架构特性</h2>
+        <p>专为长期稳定运行、安全隔离与多机器人共存而设计。</p>
+      </div>
+      <div class="bento">
+        <article class="card">
+          <div class="card-ico">🧩</div>
+          <h3>多实例与零明文凭据</h3>
+          <p>单例 <code>ctx.qq</code> Hub 管理多账号互斥连接；凭据按实例命名空间存放在 DSH 凭据库，配置 YAML 不存任何明文密钥。</p>
+        </article>
+        <article class="card">
+          <div class="card-ico">🔒</div>
+          <h3>隐私模式与三层记忆</h3>
+          <p>一键区分私聊与群聊记忆：非管理员私聊按 SHA-256 哈希独立隔离，群聊回合物理屏蔽私聊专属记忆并附带防泄密提醒。</p>
+        </article>
+        <article class="card">
+          <div class="card-ico">🎞</div>
+          <h3>原生多模态与 GIF 拆帧</h3>
+          <p>SSRF 加固下载并调用 DSH 原生附件存储；纯 JS GIF LZW 解码器生成多帧动作序列图，支持引用与合并转发图片。</p>
+        </article>
+        <article class="card">
+          <div class="card-ico">🎙</div>
+          <h3>四级 Fail-Soft 语音链</h3>
+          <p><code>minimax → xiaomi → local → edge</code> 逐层回退，内置零依赖 Edge-TTS WS 客户端；任何失败或超长均强制退回文字不吞字。</p>
+        </article>
+        <article class="card">
+          <div class="card-ico">🛡</div>
+          <h3>TurnID 隔离与活会话保护</h3>
+          <p>按具体 <code>turnId</code> 隔离并发 QQ 回合，绝不劫持网页对话；借用网页活会话模式强制锁定自动轮换与超时强杀。</p>
+        </article>
+        <article class="card">
+          <div class="card-ico">🔌</div>
+          <h3>可插拔 `ctx.qq` 钩子生态</h3>
+          <p>支持外部扩展注册特性、斜杠命令、TTS 后端、存储适配、宿主重启提供方与控制中心只读面板，单点异常不拖垮主链路。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <div class="sec-head">
+        <h2>快速上手配置</h2>
+        <p>复制对应配置即可在 DSH 0.3.x 中挂载单实例或多实例。</p>
+      </div>
+      <div class="code-box">
+        <div class="code-bar">
+          <div class="code-tabs" id="codeTabs">
+            <button class="ctab is-active" data-code="pkg" type="button">package.json</button>
+            <button class="ctab" data-code="companion" type="button">companion 实例</button>
+            <button class="ctab" data-code="mirror" type="button">mirror 活会话</button>
+            <button class="ctab" data-code="assistant" type="button">assistant 文件助手</button>
+            <button class="ctab" data-code="doctor" type="button">离线 doctor CLI</button>
+          </div>
+          <button id="copyBtn" class="copy-btn" type="button">复制代码</button>
+        </div>
+        <pre><code id="codeOut"></code></pre>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-strip">
+        <div class="sec-item"><strong>Fail-Closed ACL</strong><span>默认空表全拒，滑动窗口限流并写访问控制日志。</span></div>
+        <div class="sec-item"><strong>SSRF 硬防御</strong><span>仅放行 HTTPS 与腾讯系媒体域，拒绝 IP 与重定向。</span></div>
+        <div class="sec-item"><strong>安全文件边界</strong><span>校验 realpath 与允许目录，拒软/硬链及 &gt;30MB 文件。</span></div>
+        <div class="sec-item"><strong>隐私扫描门禁</strong><span>内置 check-privacy.mjs + GitHub Actions CI 自动守门。</span></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <span>MIT License © 2026 gsskvn · @gsskvn/dsh-qq</span>
+      <div class="foot-links">
+        <a href="https://github.com/gsskvn/dsh-qq" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/gsskvn/dsh-qq/blob/main/SPEC.md" target="_blank" rel="noopener">SPEC</a>
+        <a href="https://github.com/gsskvn/dsh-qq/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+        <a href="https://github.com/gsskvn/dsh-qq/issues" target="_blank" rel="noopener">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var html = document.documentElement;
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+        html.setAttribute('data-theme', 'light');
+      }
+      document.getElementById('themeBtn').addEventListener('click', function () {
+        html.setAttribute('data-theme', html.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+      });
+
+      var personaTemplates = {
+        companion: '角色定位：温和、真诚、有分寸感的日常陪伴伙伴。\n说话风格：自然简洁不端着，先接住对方的话题与情绪，再轻松展开回应。',
+        assistant: '角色定位：严谨、高效、务实的工作助手。\n沟通规范：结论先行，再补充关键步骤与依据；语言克制清晰。',
+        mirror: '角色定位：运行在 QQ 端的远程协作机器人。\n回复风格：面向手机屏幕短句分段、重点前置，执行任务后简洁同步进度与结果。'
+      };
+      var personaRoleLabels = { companion: '陪伴人设', assistant: '工作助手人设', mirror: '机器人人设' };
+
+      var instances = [
+        {
+          id: 'companion', title: 'Companion Bot', mode: '陪伴', privacy: true, lockedMem: false,
+          memPct: 41, memInfo: '5037 / 12288B',
+          persona: { enabled: false, role: 'companion', text: '' },
+          switches: [
+            { k: 'privacyMode', t: '隐私模式（区分私聊与群聊记忆）', d: '私聊专属记忆按用户哈希隔离，群聊物理不加载不写入。', on: true },
+            { k: 'kaomojiEnabled', t: '颜文字表达', d: '关闭后提示禁用并自动过滤常见颜文字；开启后与表情包同轮互斥。', on: true },
+            { k: 'kaomojiChance', type: 'range', t: '颜文字发送概率', d: '每轮提示自然加颜文字的概率（拖动实时生效）。', val: 20 },
+            { k: 'stickerChance', type: 'range', t: '表情包发送概率', d: '控制收藏贴纸与 qq_meme 主动发图概率（0% = 仅明确要图时发）。', val: 15 }
+          ]
+        },
+        {
+          id: 'mirror', title: 'Mirror Bot', mode: '活会话镜像', privacy: false, lockedMem: true,
+          memPct: 0, memInfo: '借用活会话（不托管）',
+          persona: { enabled: false, role: 'mirror', text: '' },
+          switches: [
+            { k: 'privacyMode', t: '隐私模式（区分私聊与群聊记忆）', d: '开启后可在数据目录独立维护 _私聊记忆.md。', on: false },
+            { k: 'memoryEnabled', t: '长期记忆读写 (AGENTS.md)', d: '借用网页活会话已自动锁定，不碰工作区 AGENTS.md。', on: false, locked: true },
+            { k: 'approvalEnabled', t: '高危工具 QQ 审批按钮', d: '将本实例审批请求转发为 QQ 内联按钮。', on: true },
+            { k: 'restartEnabled', t: '允许 /重启 远程重启 DSH', d: '需配合已注册的 restartProvider 扩展。', on: true }
+          ]
+        },
+        {
+          id: 'assistant', title: 'Work Assistant', mode: '工作助手', privacy: false, lockedMem: true,
+          memPct: 0, memInfo: '未启用记忆托管',
+          persona: { enabled: false, role: 'assistant', text: '' },
+          switches: [
+            { k: 'privacyMode', t: '隐私模式（区分私聊与群聊记忆）', d: '群聊与私聊共用会话身份，可随时按需开启。', on: false },
+            { k: 'filesEnabled', t: '自动接收 QQ 文件', d: 'SSRF 加固下载入站文件至配置的收件箱目录。', on: true },
+            { k: 'voiceEnabled', t: '语音回复（TTS 语音链）', d: 'MiniMax → 小米 → 本地 → Edge-TTS 四级兜底。', on: false },
+            { k: 'musicEnabled', t: '网易云听歌解析', d: '自动解析分享链接的歌词、翻译与热评。', on: false }
+          ]
+        }
+      ];
+
+      var activeInst = 0;
+      var activeTab = 'switches';
+
+      function renderInstStrip() {
+        var el = document.getElementById('instStrip');
+        el.innerHTML = '';
+        instances.forEach(function (inst, idx) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'inst-card' + (idx === activeInst ? ' is-active' : '');
+          btn.innerHTML =
+            '<span class="inst-left"><span class="dot-ok"></span>' + inst.title + '</span>' +
+            '<span>' + (inst.privacy ? '<span class="chip chip-priv">隐私</span> ' : '') +
+            '<span class="chip">' + inst.mode + '</span></span>';
+          btn.onclick = function () { activeInst = idx; renderAll(); };
+          el.appendChild(btn);
+        });
+      }
+
+      function renderMockBody() {
+        var inst = instances[activeInst];
+        var body = document.getElementById('mockBody');
+        if (activeTab === 'switches') {
+          var card = document.createElement('div');
+          card.className = 'sw-card';
+          inst.switches.forEach(function (sw) {
+            var row = document.createElement('div');
+            row.className = 'sw-row';
+            if (sw.type === 'range') {
+              var wrap = document.createElement('div');
+              wrap.style.width = '100%';
+              var top = document.createElement('div');
+              top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;margin-bottom:5px;';
+              var labelSpan = document.createElement('span');
+              labelSpan.textContent = sw.t;
+              var valSpan = document.createElement('span');
+              valSpan.textContent = sw.val + '%';
+              top.appendChild(labelSpan);
+              top.appendChild(valSpan);
+              var slider = document.createElement('input');
+              slider.type = 'range';
+              slider.min = '0';
+              slider.max = '100';
+              slider.step = '5';
+              slider.value = String(sw.val);
+              slider.style.cssText = 'width:100%;accent-color:var(--accent);cursor:pointer;';
+              slider.oninput = function () { sw.val = Number(slider.value); valSpan.textContent = sw.val + '%'; };
+              var desc = document.createElement('p');
+              desc.style.cssText = 'margin:4px 0 0;font-size:12px;color:var(--muted);';
+              desc.textContent = sw.d;
+              wrap.appendChild(top);
+              wrap.appendChild(slider);
+              wrap.appendChild(desc);
+              row.appendChild(wrap);
+              card.appendChild(row);
+              return;
+            }
+            var toggle = document.createElement('button');
+            toggle.type = 'button';
+            toggle.className = 'switch' + (sw.on ? ' is-on' : '');
+            toggle.disabled = Boolean(sw.locked);
+            toggle.setAttribute('role', 'switch');
+            toggle.setAttribute('aria-checked', String(sw.on));
+            toggle.innerHTML = '<span></span>';
+            toggle.onclick = function () {
+              if (sw.locked) return;
+              sw.on = !sw.on;
+              if (sw.k === 'privacyMode') inst.privacy = sw.on;
+              renderAll();
+            };
+            var txt = document.createElement('div');
+            txt.className = 'sw-text';
+            txt.innerHTML = '<strong>' + sw.t + (sw.locked ? ' <span class="chip">不适用</span>' : '') + '</strong><p>' + sw.d + '</p>';
+            row.appendChild(toggle);
+            row.appendChild(txt);
+            card.appendChild(row);
+          });
+          body.innerHTML = '';
+          body.appendChild(card);
+        } else if (activeTab === 'persona') {
+          var p = inst.persona;
+          var pCard = document.createElement('div');
+          pCard.className = 'sw-card';
+          pCard.innerHTML =
+            '<div class="sw-row" style="padding-top:2px">' +
+              '<button type="button" class="switch' + (p.enabled ? ' is-on' : '') + '" id="pToggle" aria-checked="' + p.enabled + '"><span></span></button>' +
+              '<div class="sw-text"><strong>启用自定义人设</strong><p>' + (p.enabled ? '已启用：下方人设将在 QQ 回合即时生效。' : '默认关闭：沿用原有 agentPreset 与 AGENTS.md。') + '</p></div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">' +
+              ['companion', 'assistant', 'mirror'].map(function (r) {
+                return '<button type="button" class="ctab' + (p.role === r ? ' is-active' : '') + '" data-prole="' + r + '" style="border:1px solid var(--line);color:' + (p.role === r ? 'var(--accent)' : 'var(--muted)') + '">' + personaRoleLabels[r] + '</button>';
+              }).join('') +
+            '</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
+              '<button type="button" class="copy-btn" data-ptpl="companion" style="color:var(--text);border-color:var(--line)">填入陪伴模板</button>' +
+              '<button type="button" class="copy-btn" data-ptpl="assistant" style="color:var(--text);border-color:var(--line)">填入工作助手模板</button>' +
+              '<button type="button" class="copy-btn" data-ptpl="mirror" style="color:var(--text);border-color:var(--line)">填入机器人模板</button>' +
+            '</div>' +
+            '<textarea id="pText" placeholder="在这里填写陪伴人设、工作助手人设或机器人人设…" style="width:100%;min-height:110px;border-radius:10px;border:1px solid var(--line);background:var(--bg-soft);color:var(--text);padding:10px;font-family:inherit;font-size:12.5px;line-height:1.6;resize:vertical"></textarea>';
+          body.innerHTML = '';
+          body.appendChild(pCard);
+          var pText = document.getElementById('pText');
+          pText.value = p.text;
+          pText.addEventListener('input', function () { p.text = pText.value; });
+          document.getElementById('pToggle').addEventListener('click', function () { p.enabled = !p.enabled; renderMockBody(); });
+          Array.prototype.forEach.call(pCard.querySelectorAll('[data-prole]'), function (b) {
+            b.addEventListener('click', function () { p.role = b.getAttribute('data-prole'); renderMockBody(); });
+          });
+          Array.prototype.forEach.call(pCard.querySelectorAll('[data-ptpl]'), function (b) {
+            b.addEventListener('click', function () {
+              var r = b.getAttribute('data-ptpl');
+              p.enabled = true; p.role = r; p.text = personaTemplates[r];
+              renderMockBody();
+            });
+          });
+        } else if (activeTab === 'memories') {
+          body.innerHTML = inst.lockedMem
+            ? '<div class="sw-card"><strong style="font-size:13px">' + inst.title + '</strong><p style="font-size:12.5px;color:var(--muted);margin:6px 0 0">' + inst.memInfo + '：不会读取或轮换工作区 AGENTS.md。</p></div>'
+            : '<div class="sw-card">' +
+              '<div style="display:flex;justify-content:space-between;font-size:12.5px"><strong>统一记忆 (AGENTS.md)</strong><span>' + inst.memInfo + ' (' + inst.memPct + '%)</span></div>' +
+              '<div class="bar-bg"><div class="bar-fill" style="width:' + inst.memPct + '%"></div></div>' +
+              '<div style="display:flex;justify-content:space-between;font-size:12.5px"><strong>私聊专属记忆 (_私聊记忆.md)</strong><span>群聊物理隔离 · ' + (inst.privacy ? '已启用' : '已关闭') + '</span></div>' +
+              '<div class="bar-bg"><div class="bar-fill" style="width:' + (inst.privacy ? 24 : 0) + '%"></div></div>' +
+              '<span style="font-size:12px;color:var(--muted)">归档策略：只追加不覆盖（支持侧边栏一键立即留底备份）</span>' +
+              '</div>';
+        } else {
+          body.innerHTML = '<div class="sw-card">' +
+            '<strong style="font-size:13px">🎙 语音试听与链路自检</strong>' +
+            '<p style="font-size:12px;color:var(--muted);margin:4px 0 12px">浏览器内直接播放合成预览音频（0 QQ 主动消息配额），支持指定 MiniMax / 小米 / 本地 / Edge-TTS 单独排障。</p>' +
+            '<strong style="font-size:13px">📨 快捷发送 QQ 消息 / 文件</strong>' +
+            '<p style="font-size:12px;color:var(--muted);margin:4px 0 0">按 ACL 白名单选择目标私聊或群聊，安全校验 cwd 与 allowedSendDirs 后发送文字、图片、音频或文件卡片。</p>' +
+            '</div>';
+        }
+      }
+
+      function renderAll() {
+        renderInstStrip();
+        renderMockBody();
+      }
+
+      document.getElementById('mockTabs').addEventListener('click', function (e) {
+        var btn = e.target.closest('.mock-tab');
+        if (!btn) return;
+        activeTab = btn.getAttribute('data-tab');
+        Array.prototype.forEach.call(document.querySelectorAll('.mock-tab'), function (b) {
+          b.classList.toggle('is-active', b === btn);
+        });
+        renderMockBody();
+      });
+
+      var snippets = {
+        pkg: [
+          '// ~/.dsh/profiles/desktop/package.json',
+          '{',
+          '  "dependencies": {',
+          '    "@gsskvn/dsh-qq": "link:/path/to/dsh-qq"',
+          '  },',
+          '  "dsh": {',
+          '    "profile": {',
+          '      "bundles": ["...", "@gsskvn/dsh-qq"]',
+          '    }',
+          '  }',
+          '}'
+        ].join('\n'),
+        companion: [
+          '- insert:',
+          '    - id: dsh-qq-companion',
+          "      name: '@gsskvn/dsh-qq'",
+          '      config:',
+          '        instance:',
+          "          id: 'companion'",
+          "          mode: 'companion'",
+          "          title: 'Companion Bot'",
+          '        session:',
+          "          cwd: '~/dsh-qq-workspace'",
+          "          scope: 'shared'",
+          "          agentPreset: 'chat'",
+          "          model: 'deepseek-flash'",
+          '        privacy:',
+          '          enabled: true',
+          '          isolateSharedInGroup: true',
+          '        memory:',
+          '          enabled: true',
+          "          mode: 'unified'",
+          '          injectMainInPrompt: false',
+          '          maxBytes: 12288',
+          '          privateOnlyMaxBytes: 4096'
+        ].join('\n'),
+        mirror: [
+          '- insert:',
+          '    - id: dsh-qq-mirror',
+          "      name: '@gsskvn/dsh-qq'",
+          '      config:',
+          '        instance:',
+          "          id: 'mirror'",
+          "          mode: 'mirror'",
+          "          title: 'Mirror Bot'",
+          '        session:',
+          "          cwd: '~/dsh-workspace'",
+          "          dataDir: 'qq-data/mirror'",
+          '          adoptLiveSession: true',
+          '          contextRotateKb: 0',
+          '        privacy:',
+          '          enabled: false',
+          '        memory:',
+          '          enabled: false'
+        ].join('\n'),
+        assistant: [
+          '- insert:',
+          '    - id: dsh-qq-assistant',
+          "      name: '@gsskvn/dsh-qq'",
+          '      config:',
+          '        instance:',
+          "          id: 'assistant'",
+          "          mode: 'assistant'",
+          "          title: 'Work Assistant'",
+          '        session:',
+          "          cwd: '~/dsh-workspace'",
+          '          allowedSendDirs:',
+          "            - '~/dsh-work-files'",
+          '        media:',
+          '          filesEnabled: true',
+          "          fileDir: '~/dsh-work-files/_qq_inbox'",
+          '        ops:',
+          '          outbound:',
+          '            progressMarkers: true',
+          '            plainTextForQQ: true'
+        ].join('\n'),
+        doctor: [
+          '# 离线只读诊断（DSH 停止时同样可用）',
+          'node scripts/doctor.mjs status --cwd ~/dsh-qq-workspace',
+          'node scripts/doctor.mjs health --cwd ~/dsh-qq-workspace --privacy',
+          'node scripts/doctor.mjs all    --cwd ~/dsh-workspace --adopt-live',
+          'node scripts/doctor.mjs memory --cwd ~/dsh-qq-workspace --scope shared --privacy --full'
+        ].join('\n')
+      };
+
+      var activeCode = 'pkg';
+      var codeOut = document.getElementById('codeOut');
+      codeOut.textContent = snippets[activeCode];
+
+      document.getElementById('codeTabs').addEventListener('click', function (e) {
+        var btn = e.target.closest('.ctab');
+        if (!btn) return;
+        activeCode = btn.getAttribute('data-code');
+        Array.prototype.forEach.call(document.querySelectorAll('.ctab'), function (b) {
+          b.classList.toggle('is-active', b === btn);
+        });
+        codeOut.textContent = snippets[activeCode];
+      });
+
+      document.getElementById('copyBtn').addEventListener('click', function () {
+        var btn = this;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(snippets[activeCode]).then(function () {
+            btn.textContent = '已复制 ✓';
+            setTimeout(function () { btn.textContent = '复制代码'; }, 1500);
+          });
+        }
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "plugin": {
+    "title": "QQ 机器人",
+    "description": "面向 DeepSeek Harness 的净室重写 QQ 官方机器人插件（支持多实例、隐私模式与热生效功能开关面板、安全会话 ID、原生多模态与动图抽帧、语音链、审批桥、记忆、图库及扩展钩子）。"
+  },
+  "settings": {
+    "navLabel": "QQ 机器人",
+    "cardLabel": "QQ 机器人",
+    "title": "QQ 机器人控制中心 (@gsskvn/dsh-qq)",
+    "subtitle": "按实例管理隐私模式与各项功能开关（保存即时生效，无需重启 DSH），同时提供状态、记忆、体检与图库只读总览。",
+    "backToChat": "返回会话",
+    "tabSwitches": "功能开关",
+    "tabPersona": "人设设定",
+    "tabStatus": "状态与凭据",
+    "tabMemories": "记忆浏览",
+    "tabHealth": "体检诊断",
+    "tabStickers": "图库与白名单",
+    "tabTools": "快捷工具",
+    "statusLoading": "加载状态中…",
+    "statusOnline": "已连接",
+    "statusReconnecting": "重连中",
+    "statusOffline": "离线",
+    "statusUnconfigured": "未配置"
+  }
+}

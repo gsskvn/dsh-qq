@@ -1,0 +1,82 @@
+{
+  "name": "@gsskvn/dsh-qq",
+  "displayName": "QQ 机器人 (@gsskvn/dsh-qq)",
+  "version": "0.1.0",
+  "description": "Clean-room QQ Official Bot plugin for DeepSeek Harness (DSH): multi-instance credential namespaces, privacy mode & runtime feature toggles, safe session IDs, native multimodal & GIF frames, TTS/ASR voice pipeline, approval bridge, memory, stickers, and extensible hook API.",
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "qq",
+    "qqbot",
+    "bot",
+    "im"
+  ],
+  "license": "MIT",
+  "author": "gsskvn",
+  "homepage": "https://gsskvn.github.io/dsh-qq/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gsskvn/dsh-qq.git"
+  },
+  "bugs": {
+    "url": "https://github.com/gsskvn/dsh-qq/issues"
+  },
+  "type": "module",
+  "main": "./src/index.js",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": {
+      "default": "./src/index.js"
+    },
+    "./hub": {
+      "default": "./src/hub.js"
+    },
+    "./client": {
+      "default": "./src/ui/client.js"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.2.0"
+  },
+  "engines": {
+    "node": ">=22.0.0",
+    "dsh": ">=0.3.0-rc.1 <0.4.0"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check:syntax": "node scripts/check-syntax.mjs",
+    "check:privacy": "node scripts/check-privacy.mjs",
+    "check": "npm run check:syntax && npm run check:privacy && npm test"
+  },
+  "files": [
+    "src",
+    "scripts/doctor.mjs",
+    "assets",
+    "locale",
+    "examples",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ]
+}

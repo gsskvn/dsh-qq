@@ -1,0 +1,13 @@
+node_modules/
+*.log
+*.local.*
+.env
+.env.*
+*.bak
+*.bak-*
+tmp/
+dist/
+coverage/
+.DS_Store
+Thumbs.db
+.privacy-local.json
